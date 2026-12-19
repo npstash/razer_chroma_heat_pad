@@ -31,8 +31,11 @@ jobs:
         with:
           name: exe
           path: |
-            .local_assets/publish/RazerChromaHeatPad.exe
+            .local_assets/publish/HeatPadRGB.exe
+            .local_assets/publish/HeatPadFv.dll
             .local_assets/icon/heatpad.ico
+            .local_assets/icon/dialog.bmp
+            .local_assets/icon/banner.bmp
 
   msi:
     needs: exe
@@ -52,17 +55,20 @@ jobs:
         shell: pwsh
         working-directory: installer
         run: |
-          $exe = Get-ChildItem -Path ../build -Recurse -Filter RazerChromaHeatPad.exe | Select-Object -First 1
+          $exe = Get-ChildItem -Path ../build -Recurse -Filter HeatPadRGB.exe | Select-Object -First 1
           $ico = Get-ChildItem -Path ../build -Recurse -Filter heatpad.ico | Select-Object -First 1
-          wix build Package.wxs -arch x64 `
+          $fv = Get-ChildItem -Path ../build -Recurse -Filter HeatPadFv.dll | Select-Object -First 1
+          $dialog = Get-ChildItem -Path ../build -Recurse -Filter dialog.bmp | Select-Object -First 1
+          $banner = Get-ChildItem -Path ../build -Recurse -Filter banner.bmp | Select-Object -First 1
+          wix build Package.wxs HeatPadUI.wxs -arch x64 `
             -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
-            -d Version=${{ needs.exe.outputs.version }} -d ExePath=$($exe.FullName) -d IconPath=$($ico.FullName) `
-            -o ../RazerChromaHeatPad-${{ needs.exe.outputs.version }}.msi
+            -d Version=${{ needs.exe.outputs.version }} -d ExePath=$($exe.FullName) -d FrameViewHelperPath=$($fv.FullName) -d IconPath=$($ico.FullName) -d DialogBmpPath=$($dialog.FullName) -d BannerBmpPath=$($banner.FullName) `
+            -o ../HeatPadRGB-${{ needs.exe.outputs.version }}.msi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: msi
-          path: RazerChromaHeatPad-${{ needs.exe.outputs.version }}.msi
+          path: HeatPadRGB-${{ needs.exe.outputs.version }}.msi
 
   release:
     needs: [exe, msi]
@@ -88,5 +94,5 @@ jobs:
             /^## / { if (found) exit; if (index($0, "## " v " ") == 1) { found = 1; next } }
             found { print }
           ' RELEASES.md > "$RUNNER_TEMP/notes.md"
-          gh release create "v$VERSION" "RazerChromaHeatPad-$VERSION.msi" \
+          gh release create "v$VERSION" "HeatPadRGB-$VERSION.msi" \
             --target "$GITHUB_SHA" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

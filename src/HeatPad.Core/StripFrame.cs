@@ -6,12 +6,12 @@ public static class StripFrame
     /// <summary>
     /// Gives a COLORREF for each LED of the device category, row by row. LEDs outside the strip are black.
     /// </summary>
-    public static uint[] Render(double celsius, TargetSettings target, double coolCelsius, double hotCelsius)
-    {
-        Rgb[] strip = HeatGradient.Render(
-            celsius: celsius, ledCount: StripLength(target), coolCelsius: coolCelsius, hotCelsius: hotCelsius);
-        return Expand(target: target, strip: strip);
-    }
+    public static uint[] Render(double celsius, TargetSettings target, double coolCelsius, double hotCelsius) =>
+        RenderLoad(load: HeatGradient.Load(celsius: celsius, coolCelsius: coolCelsius, hotCelsius: hotCelsius), target: target);
+
+    /// <summary>Gives a COLORREF for each LED of the device category for a load value from 0 to 1.</summary>
+    public static uint[] RenderLoad(double load, TargetSettings target) =>
+        Expand(target: target, strip: HeatGradient.RenderLoad(load: load, ledCount: StripLength(target)));
 
     /// <summary>
     /// Gives the frame for an unknown temperature: the strip is blue. Blue is not on the heat scale.

@@ -1,18 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The installer of the app, for WiX Toolset 5. It installs for the current user only: no administrator rights.
-  Variables: Version, ExePath, IconPath.
+  Variables: Version, ExePath, FrameViewHelperPath, IconPath, DialogBmpPath, BannerBmpPath.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
-  <Package Name="Razer Chroma Heat Pad"
+  <Package Name="HeatPad RGB"
            Manufacturer="Nestor Pawlowski"
            Version="$(var.Version)"
            UpgradeCode="{1BB26E78-BA73-4D14-ADC4-854EDB106835}"
            Scope="perUser"
            Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is installed." />
+    <!-- A new build with the same version replaces the installed one with no question. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is installed." />
+
+    <!-- No system restore point, and no Restart Manager: the installer stops the app itself (StopRunningApp). -->
+    <Property Id="MSIFASTINSTALL" Value="1" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <!-- A second run of the same MSI repairs the installation with no question. -->
+    <SetProperty Id="REINSTALL" Value="ALL" Before="CostInitialize" Sequence="both"
+                 Condition="Installed AND NOT REMOVE AND NOT REINSTALL AND NOT PATCH" />
+    <SetProperty Id="REINSTALLMODE" Value="amus" Before="CostInitialize" Sequence="both"
+                 Condition="Installed AND NOT REMOVE AND NOT PATCH" />
     <MediaTemplate EmbedCab="yes" />
 
     <!--
@@ -22,57 +33,75 @@
     <Property Id="NETFX4RELEASE">
       <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Bitness="always64" />
     </Property>
-    <Property Id="CHROMASDK">
-      <DirectorySearch Id="ChromaSdkFolder" Path="[System64Folder]" Depth="0">
-        <FileSearch Name="RzChromaSDK64.dll" />
-      </DirectorySearch>
-    </Property>
-    <Property Id="FRAMEVIEWSDK">
-      <DirectorySearch Id="FrameViewSdkFolder" Path="[System64Folder]" Depth="0">
-        <FileSearch Name="FvSDK_x64.dll" />
-      </DirectorySearch>
-    </Property>
-    <Property Id="SYNAPSEMONITOR">
-      <DirectorySearch Id="SynapseMonitorFolder" Path="[LocalAppDataFolder]Razer\RazerAppEngine\User Data\Apps\Common\RzDLLService" Depth="0" />
-    </Property>
+    <!-- CheckCpuSource reads a CPU temperature through the NVIDIA FrameView SDK. It sets HEATPADCPUSOURCE if this works,
+         else HEATPADCHECKMESSAGE with the reason. -->
+    <Property Id="HEATPADCPUSOURCE" Secure="yes" />
+    <Property Id="HEATPADCHECKMESSAGE" Value="HeatPad RGB cannot check the CPU temperature source." Secure="yes" />
+    <Binary Id="HeatPadFvBinary" SourceFile="$(var.FrameViewHelperPath)" />
+    <CustomAction Id="CheckCpuSource" BinaryRef="HeatPadFvBinary" DllEntry="CheckCpuSource" Execute="immediate" Return="ignore" />
+    <!-- CheckChroma connects to the Razer Chroma SDK and disconnects at once. It sets HEATPADCHROMA if this works,
+         else HEATPADCHROMAMESSAGE with the reason. -->
+    <Property Id="HEATPADCHROMA" Secure="yes" />
+    <Property Id="HEATPADCHROMAMESSAGE" Value="HeatPad RGB cannot check the Razer Chroma SDK." Secure="yes" />
+    <CustomAction Id="CheckChroma" BinaryRef="HeatPadFvBinary" DllEntry="CheckChroma" Execute="immediate" Return="ignore" />
+    <InstallUISequence>
+      <Custom Action="CheckChroma" Before="LaunchConditions" Condition="NOT Installed AND NOT HEATPADCHROMA" />
+      <Custom Action="CheckCpuSource" After="CheckChroma" Condition="NOT Installed AND NOT HEATPADCPUSOURCE" />
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="CheckChroma" Before="LaunchConditions" Condition="NOT Installed AND NOT HEATPADCHROMA" />
+      <Custom Action="CheckCpuSource" After="CheckChroma" Condition="NOT Installed AND NOT HEATPADCPUSOURCE" />
+    </InstallExecuteSequence>
     <!-- A raw DWORD value is "#" and the decimal number. Release 528040 and later is .NET Framework 4.8. -->
     <Launch Condition="Installed OR NETFX4RELEASE &gt;= &quot;#528040&quot;"
-            Message="Razer Chroma Heat Pad needs .NET Framework 4.8 or later. Install it with Windows Update, then run this installer again." />
-    <Launch Condition="Installed OR CHROMASDK"
-            Message="Razer Chroma Heat Pad needs the Razer Chroma SDK (RzChromaSDK64.dll). Install Razer Synapse with Chroma, then run this installer again." />
-    <Launch Condition="Installed OR FRAMEVIEWSDK OR SYNAPSEMONITOR"
-            Message="Razer Chroma Heat Pad needs a CPU temperature source: the NVIDIA FrameView SDK (install the NVIDIA App) or the hardware monitor of Razer Synapse 4. Install one of them, then run this installer again." />
+            Message="HeatPad RGB needs .NET Framework 4.8 or later. Install it with Windows Update, then run this installer again." />
+    <Launch Condition="Installed OR HEATPADCHROMA" Message="[HEATPADCHROMAMESSAGE]" />
+    <Launch Condition="Installed OR HEATPADCPUSOURCE" Message="[HEATPADCHECKMESSAGE]" />
 
     <Icon Id="AppIcon" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/npstash/razer_chroma_heat_pad" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/npstash/heatpad_rgb" />
 
     <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
-    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBmpPath)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBmpPath)" />
+    <UIRef Id="HeatPadUI" />
 
-    <!-- The last page can start the app. -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start Razer Chroma Heat Pad" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <!-- The last page: start the app now, and start it at logon. Both are on by default. -->
+    <Property Id="LAUNCHAPP" Value="1" />
+    <Property Id="AUTOSTART" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#MainExe]" />
     <CustomAction Id="LaunchApplication" DllEntry="WixShellExec" Impersonate="yes" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" />
-    <UI>
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication"
-               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
-    </UI>
+    <CustomAction Id="EnableAutostart" FileRef="MainExe" ExeCommand="--enable-autostart" Execute="immediate" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="DisableAutostart" FileRef="MainExe" ExeCommand="--remove-autostart" Execute="immediate" Impersonate="yes" Return="ignore" />
 
-    <!-- Stop a running app before the files change. -->
-    <util:CloseApplication Id="CloseApp" Target="RazerChromaHeatPad.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" />
+    <!-- Before the files change, the running app stops itself. The util CloseApplication is the fallback. -->
+    <Property Id="EXISTINGAPP">
+      <DirectorySearch Id="ExistingAppFolder" Path="[LocalAppDataFolder]Programs\HeatPadRGB" Depth="0">
+        <FileSearch Name="HeatPadRGB.exe" />
+      </DirectorySearch>
+    </Property>
+    <CustomAction Id="StopRunningApp" Property="EXISTINGAPP" ExeCommand="--exit" Execute="immediate" Impersonate="yes" Return="ignore" />
+    <util:CloseApplication Id="CloseApp" Target="HeatPadRGB.exe" CloseMessage="yes" TerminateProcess="1" Timeout="1000" RebootPrompt="no" />
+    <!-- The exe of the versions before 0.4.0, when the app was named "Razer Chroma Heat Pad". -->
+    <util:CloseApplication Id="CloseLegacyApp" Target="RazerChromaHeatPad.exe" CloseMessage="yes" TerminateProcess="1" Timeout="1000" RebootPrompt="no" />
+    <InstallUISequence>
+      <Custom Action="StopRunningApp" Before="ExecuteAction" Condition="EXISTINGAPP" />
+    </InstallUISequence>
 
     <!-- At uninstall, remove the "Start at logon" entry that the app can write. -->
     <CustomAction Id="RemoveAutostart" FileRef="MainExe" ExeCommand="--remove-autostart"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="StopRunningApp" Before="InstallValidate" Condition="EXISTINGAPP" />
       <Custom Action="RemoveAutostart" Before="RemoveFiles" Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <!-- An install with no full UI (e.g. msiexec /qn) applies AUTOSTART here. -->
+      <Custom Action="EnableAutostart" After="InstallFinalize" Condition='UILevel &lt; 5 AND AUTOSTART = 1 AND NOT (REMOVE~="ALL")' />
     </InstallExecuteSequence>
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="LocalProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="RazerChromaHeatPad" />
+        <Directory Id="INSTALLFOLDER" Name="HeatPadRGB" />
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -80,14 +109,15 @@
     <Feature Id="Main">
       <Component Id="MainExe" Directory="INSTALLFOLDER" Guid="{CBB34C14-6C01-4A6E-8C4F-B118EBC71144}">
         <File Id="MainExe" Source="$(var.ExePath)" />
-        <RegistryValue Root="HKCU" Key="Software\RazerChromaHeatPad" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="FrameViewHelper" Source="$(var.FrameViewHelperPath)" />
+        <RegistryValue Root="HKCU" Key="Software\HeatPadRGB" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalProgramsFolder" On="uninstall" />
       </Component>
       <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="{A91F0E06-F4B7-4279-B2A0-750E3AB4044A}">
-        <Shortcut Id="StartMenuShortcut" Name="Razer Chroma Heat Pad" Target="[#MainExe]"
+        <Shortcut Id="StartMenuShortcut" Name="HeatPad RGB" Target="[#MainExe]"
                   WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
-        <RegistryValue Root="HKCU" Key="Software\RazerChromaHeatPad" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\HeatPadRGB" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </Feature>
   </Package>

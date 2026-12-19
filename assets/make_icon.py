@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Draws the app icon and writes it as a Windows .ico file. Uses only the Python standard library.
 
-The icon: a green three-armed star with curved arms on a black rounded square,
+The icon: a green four-armed star with curved arms on a black rounded square,
 with a blurred outline in repeating RGB colors.
+The script also draws the two bitmaps of the installer dialogs.
 
-Usage: make_icon.py OUTPUT.ico [PREVIEW.png]
+Usage: make_icon.py OUTPUT.ico [PREVIEW.png] [DIALOG.bmp BANNER.bmp]
 """
 import math
 import os
@@ -20,9 +21,10 @@ SQUARE_HALF = 0.80
 SQUARE_RADIUS = 0.28
 GLOW_HALF = 0.84
 GLOW_SIGMA = 0.055
-HUE_REPEATS = 3
+HUE_REPEATS = 4
+ARM_COUNT = 4
 ARM_LENGTH = 0.66
-ARM_WIDTH = 0.40
+ARM_WIDTH = 0.34
 ARM_BEND = 1.15
 HUB_RADIUS = 0.19
 AXLE_RADIUS = 0.055
@@ -54,8 +56,8 @@ def in_star(x: float, y: float) -> bool:
     phi = math.atan2(y, x)
     t = r / ARM_LENGTH
     half_width = ARM_WIDTH * (1.0 - t) ** 0.85 * 0.5 + 0.004
-    for k in range(3):
-        centre = k * 2.0 * math.pi / 3.0 + ARM_BEND * t ** 1.4
+    for k in range(ARM_COUNT):
+        centre = k * 2.0 * math.pi / ARM_COUNT + ARM_BEND * t ** 1.4
         delta = (phi - centre + math.pi) % (2.0 * math.pi) - math.pi
         if abs(delta) * r < half_width:
             return True
@@ -121,6 +123,49 @@ def dib(size: int, rgba: bytes) -> bytes:
     return header + bytes(pixels) + bytes(mask_row * size)
 
 
+def bmp(width: int, height: int, rgb: bytearray) -> bytes:
+    """Gives a 24-bit BMP file. rgb has the rows top first."""
+    row = (width * 3 + 3) // 4 * 4
+    pixels = bytearray()
+    for y in reversed(range(height)):
+        line = bytearray()
+        for x in range(width):
+            r, g, b = rgb[(y * width + x) * 3:(y * width + x) * 3 + 3]
+            line += bytes([b, g, r])
+        pixels += line + bytes(row - len(line))
+    header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 2835, 2835, 0, 0)
+    return header + info + bytes(pixels)
+
+
+def canvas(width: int, height: int, color: tuple[int, int, int]) -> bytearray:
+    return bytearray(bytes(color) * (width * height))
+
+
+def paste(target: bytearray, width: int, left: int, top: int, size: int) -> None:
+    """Draws the icon over the canvas, with its alpha."""
+    rgba = render(size)
+    for y in range(size):
+        for x in range(size):
+            r, g, b, a = rgba[(y * size + x) * 4:(y * size + x) * 4 + 4]
+            i = ((top + y) * width + left + x) * 3
+            for c, v in enumerate((r, g, b)):
+                target[i + c] = (v * a + target[i + c] * (255 - a)) // 255
+
+
+def installer_bitmaps() -> tuple[bytes, bytes]:
+    """Gives the dialog bitmap (493 x 312) and the banner bitmap (493 x 58) of the WiX installer."""
+    dialog = canvas(493, 312, (255, 255, 255))
+    for y in range(312):
+        for x in range(164):
+            i = (y * 493 + x) * 3
+            dialog[i:i + 3] = bytes((12, 12, 12))
+    paste(dialog, 493, 18, 60, 128)
+    banner = canvas(493, 58, (255, 255, 255))
+    paste(banner, 493, 493 - 56, 3, 52)
+    return bmp(493, 312, dialog), bmp(493, 58, banner)
+
+
 def main() -> None:
     images = []
     preview = b""
@@ -143,6 +188,12 @@ def main() -> None:
     if len(sys.argv) > 2:
         with open(sys.argv[2], "wb") as f:
             f.write(preview)
+    if len(sys.argv) > 4:
+        dialog, banner = installer_bitmaps()
+        with open(sys.argv[3], "wb") as f:
+            f.write(dialog)
+        with open(sys.argv[4], "wb") as f:
+            f.write(banner)
 
 
 if __name__ == "__main__":

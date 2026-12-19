@@ -1,5 +1,25 @@
 # Releases
 
+## 0.4.0 — 2026-12-19 — f113dee7c499
+
+### Functional changes
+- The app is now named HeatPad RGB (before: Razer Chroma Heat Pad). An upgrade removes the old installation, and the old Start at logon entry.
+- The strip also shows the GPU temperature, in the range 50 to 75 °C. The CPU range is 60 to 100 °C. The hotter of the two, relative to its range, sets the color.
+- The app reads FrameView through a helper DLL that links the official NVIDIA library.
+- The installer reads one CPU temperature through the NVIDIA FrameView SDK, and connects to the Razer Chroma SDK, before it installs. If one of them fails, it stops and shows the reason.
+- The hardware monitor of Razer Synapse is no longer a temperature source.
+- A second run of the installer repairs the installation, and a new build of the same version replaces the installed one. Neither asks a question.
+- The installer stops the running app before it changes the files. It does not ask to close the app.
+- A silent install (msiexec /qn) turns on Start at logon. The property AUTOSTART=0 turns it off.
+
+### UI changes
+- The logo is a green four-armed star. The installer dialogs show it too.
+- The last page of the installer has two checkboxes: start the app now, and start the app at logon. Both are on.
+- The progress bar of the installer does not wait at the start: the installer makes no system restore point and does not use the Restart Manager.
+
+### Bug fixes
+- The app stops within 1 second when asked. Before, it needed 6 seconds, and an uninstall or a repair waited up to 3 minutes for it.
+
 ## 0.3.0 — 2026-12-19 — 4218ad404abf
 
 ### Functional changes

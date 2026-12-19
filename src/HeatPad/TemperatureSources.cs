@@ -1,7 +1,7 @@
 namespace HeatPad;
 
-/// <summary>A temperature and the name of the sensor that gave it.</summary>
-internal readonly record struct TemperatureReading(double Celsius, string Sensor);
+/// <summary>The CPU and the GPU temperature. A value is null if the source does not give it.</summary>
+internal readonly record struct TemperatureReading(double? CpuCelsius, double? GpuCelsius);
 
 /// <summary>Gives the current temperature.</summary>
 internal interface ITemperatureSource : IDisposable
@@ -12,7 +12,7 @@ internal interface ITemperatureSource : IDisposable
     /// <summary>The update period of the source. Zero if the source has no fixed period.</summary>
     TimeSpan UpdatePeriod { get; }
 
-    /// <summary>Reads the temperature. Throws an exception if the temperature is not available.</summary>
+    /// <summary>Reads the temperatures. Throws an exception if no temperature is available.</summary>
     Task<TemperatureReading> ReadAsync(CancellationToken cancellationToken);
 }
 
@@ -47,7 +47,7 @@ internal sealed class DemoSource(double lowCelsius, double highCelsius) : ITempe
         double phase = cycles % 2.0;
         double fraction = phase <= 1.0 ? phase : 2.0 - phase;
         return Task.FromResult(new TemperatureReading(
-            Celsius: lowCelsius + (fraction * (highCelsius - lowCelsius)), Sensor: "demo"));
+            CpuCelsius: lowCelsius + (fraction * (highCelsius - lowCelsius)), GpuCelsius: null));
     }
 
     public void Dispose()

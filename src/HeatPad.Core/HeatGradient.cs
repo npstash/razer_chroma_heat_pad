@@ -61,9 +61,12 @@ public static class HeatGradient
     }
 
     /// <summary>Gives the colors of all LEDs of a strip, from the first LED to the last LED.</summary>
-    public static Rgb[] Render(double celsius, int ledCount, double coolCelsius, double hotCelsius)
+    public static Rgb[] Render(double celsius, int ledCount, double coolCelsius, double hotCelsius) =>
+        RenderLoad(load: Load(celsius: celsius, coolCelsius: coolCelsius, hotCelsius: hotCelsius), ledCount: ledCount);
+
+    /// <summary>Gives the colors of all LEDs of a strip for a load value from 0 to 1.</summary>
+    public static Rgb[] RenderLoad(double load, int ledCount)
     {
-        double load = Load(celsius: celsius, coolCelsius: coolCelsius, hotCelsius: hotCelsius);
         var colors = new Rgb[ledCount];
         for (int i = 0; i < ledCount; i++)
         {

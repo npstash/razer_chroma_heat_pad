@@ -33,6 +33,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly CancellationTokenSource _stop = new();
     private readonly System.Windows.Forms.Timer _timer = new();
     private bool _busy;
+    private bool _disposed;
 
     // The state of the last update, for the status window.
     private TemperatureReading? _lastReading;
@@ -68,7 +69,7 @@ internal sealed class TrayContext : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = _trayIcon,
-            Text = "Razer Chroma Heat Pad",
+            Text = "HeatPad RGB",
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -79,6 +80,13 @@ internal sealed class TrayContext : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
+        // ExitThread disposes the context, and the caller disposes it again. After the end of the message loop,
+        // the removal of the ThreadException handler blocks for seconds: thus clean up only once.
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         if (disposing)
         {
             Application.ThreadException -= OnThreadException;
@@ -156,21 +164,19 @@ internal sealed class TrayContext : ApplicationContext
             : new StatusLine(Ok: true, Text: "Off: Synapse controls the pad."));
         if (_source is null)
         {
-            lines.Add(new StatusLine(Ok: true, Text: "CPU temperature: not used in the identify mode."));
+            lines.Add(new StatusLine(Ok: true, Text: "Temperatures: not used in the identify mode."));
         }
         else if (_lastReading is { } reading)
         {
             double age = (DateTime.UtcNow - _lastReadingUtc).TotalSeconds;
-            lines.Add(new StatusLine(Ok: age < 5, Text: string.Format(
-                CultureInfo.CurrentCulture,
-                "CPU temperature: {0:F0} °C, {1:F1} s ago ({2}).",
-                reading.Celsius,
-                age,
-                _source.Description)));
+            lines.Add(new StatusLine(Ok: age < 5 && reading.CpuCelsius is not null, Text: TemperatureLine(
+                name: "CPU", celsius: reading.CpuCelsius, range: _settings.Cpu, age: age)));
+            lines.Add(new StatusLine(Ok: age < 5 && reading.GpuCelsius is not null, Text: TemperatureLine(
+                name: "GPU", celsius: reading.GpuCelsius, range: _settings.Gpu, age: age)));
         }
         else
         {
-            lines.Add(new StatusLine(Ok: false, Text: $"CPU temperature: {_temperatureError} ({_source.Description})."));
+            lines.Add(new StatusLine(Ok: false, Text: $"Temperatures: {_temperatureError} ({_source.Description})."));
         }
         (bool dotNetOk, string dotNet) = DotNetFramework();
         lines.Add(new StatusLine(Ok: dotNetOk, Text: dotNet));
@@ -189,6 +195,21 @@ internal sealed class TrayContext : ApplicationContext
             _statusWindow = null;
         }
     }
+
+    /// <summary>Stops the app, e.g. when the installer asks for it.</summary>
+    public void RequestExit() => Stop();
+
+    private string TemperatureLine(string name, double? celsius, TemperatureRange range, double age) => celsius is double value
+        ? string.Format(
+            CultureInfo.CurrentCulture,
+            "{0} temperature: {1:F0} °C (range {2:F0} to {3:F0} °C), {4:F1} s ago ({5}).",
+            name,
+            value,
+            range.CoolCelsius,
+            range.HotCelsius,
+            age,
+            _source?.Description)
+        : $"{name} temperature: not available from {_source?.Description}.";
 
     private void Stop()
     {
@@ -265,7 +286,10 @@ internal sealed class TrayContext : ApplicationContext
             _lastReading = reading;
             _lastReadingUtc = DateTime.UtcNow;
             temperatureText = string.Format(
-                CultureInfo.CurrentCulture, "{0:F1} °C {1}", reading.Value.Celsius, ShortName(reading.Value.Sensor));
+                CultureInfo.CurrentCulture,
+                "CPU {0} GPU {1}",
+                reading.Value.CpuCelsius is double cpu ? cpu.ToString("F0", CultureInfo.CurrentCulture) + " °C" : "-",
+                reading.Value.GpuCelsius is double gpu ? gpu.ToString("F0", CultureInfo.CurrentCulture) + " °C" : "-");
         }
         catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -277,11 +301,13 @@ internal sealed class TrayContext : ApplicationContext
 
         // Two targets can use parts of the same device category: merge their frames into one effect.
         var frames = new Dictionary<ChromaDevice, uint[]>();
+        double? load = reading is { } r
+            ? HeatLoad.Combined(cpuCelsius: r.CpuCelsius, gpuCelsius: r.GpuCelsius, cpu: _settings.Cpu, gpu: _settings.Gpu)
+            : null;
         foreach (TargetSettings target in _settings.Targets)
         {
-            uint[] frame = reading is { } r
-                ? StripFrame.Render(
-                    celsius: r.Celsius, target: target, coolCelsius: _settings.CoolCelsius, hotCelsius: _settings.HotCelsius)
+            uint[] frame = load is double value
+                ? StripFrame.RenderLoad(load: value, target: target)
                 : StripFrame.Unknown(target);
             if (frames.TryGetValue(target.Device, out uint[]? merged))
             {
@@ -308,13 +334,6 @@ internal sealed class TrayContext : ApplicationContext
 
         string text = $"{temperatureText}\n{_chroma.Status}";
         SetText(results.Count == 0 ? text : $"{text}\n{string.Join(", ", results)}");
-    }
-
-    /// <summary>Gives the last part of a sensor name, e.g. "TZRZ" for "\_SB.PC00.LPCB.EC0.TZRZ".</summary>
-    private static string ShortName(string sensor)
-    {
-        int start = sensor.LastIndexOfAny(['.', '\\']) + 1;
-        return start > 0 && start < sensor.Length ? sensor.Substring(start) : sensor;
     }
 
     private void OnThreadException(object sender, ThreadExceptionEventArgs e) => SetText("Error: " + e.Exception.Message);

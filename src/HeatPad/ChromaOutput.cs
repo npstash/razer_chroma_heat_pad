@@ -91,9 +91,9 @@ internal sealed unsafe class ChromaOutput : IDisposable
     private static int InitWithAppInfo()
     {
         ChromaNative.AppInfo info = default;
-        ChromaNative.Copy("Razer Chroma Heat Pad", info.Title, 256);
+        ChromaNative.Copy("HeatPad RGB", info.Title, 256);
         ChromaNative.Copy("Shows the laptop temperature on the cooling pad.", info.Description, 1024);
-        ChromaNative.Copy("razer_chroma_heat_pad", info.AuthorName, 256);
+        ChromaNative.Copy("heatpad_rgb", info.AuthorName, 256);
         ChromaNative.Copy("-", info.AuthorContact, 256);
         // Keyboards (0x01), mousepads (0x08) and Chroma Link devices (0x20).
         info.SupportedDevice = 0x01 | 0x08 | 0x20;

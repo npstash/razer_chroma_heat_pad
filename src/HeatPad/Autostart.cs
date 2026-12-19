@@ -6,7 +6,10 @@ namespace HeatPad;
 internal static class Autostart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "RazerChromaHeatPad";
+    private const string ValueName = "HeatPadRGB";
+
+    // The name of the Run value before version 0.4.0, when the app was named "Razer Chroma Heat Pad".
+    private const string LegacyValueName = "RazerChromaHeatPad";
 
     private static string Command => "\"" + Application.ExecutablePath + "\"";
 
@@ -24,6 +27,7 @@ internal static class Autostart
     public static void Enable()
     {
         using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey);
+        key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         key.SetValue(ValueName, Command);
     }
 
@@ -31,5 +35,6 @@ internal static class Autostart
     {
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
         key?.DeleteValue(ValueName, throwOnMissingValue: false);
+        key?.DeleteValue(LegacyValueName, throwOnMissingValue: false);
     }
 }

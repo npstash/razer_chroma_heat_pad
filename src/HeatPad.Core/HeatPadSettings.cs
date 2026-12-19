@@ -53,11 +53,11 @@ public sealed record TargetSettings
 /// <summary>The settings of the application. They are built in: a change needs a new build.</summary>
 public sealed class HeatPadSettings
 {
-    /// <summary>The strip is all green at or below this temperature.</summary>
-    public double CoolCelsius { get; } = 60;
+    /// <summary>The range of the CPU package temperature.</summary>
+    public TemperatureRange Cpu { get; } = new(CoolCelsius: 60, HotCelsius: 100);
 
-    /// <summary>The strip is all red at or above this temperature.</summary>
-    public double HotCelsius { get; } = 100;
+    /// <summary>The range of the GPU temperature.</summary>
+    public TemperatureRange Gpu { get; } = new(CoolCelsius: 50, HotCelsius: 75);
 
     /// <summary>The preferred period of the update loop.</summary>
     public int RefreshMilliseconds { get; } = 250;

@@ -7,16 +7,17 @@
     <!-- RzChromaSDK64.dll is a 64-bit library. -->
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>RazerChromaHeatPad</AssemblyName>
+    <AssemblyName>HeatPadRGB</AssemblyName>
     <RootNamespace>HeatPad</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <!-- assets/make_icon.py draws the icon into .local_assets/icon/ before the build. -->
     <HeatPadIcon>$(MSBuildThisFileDirectory)../../.local_assets/icon/heatpad.ico</HeatPadIcon>
+    <HeatPadIconFolder>$(MSBuildThisFileDirectory)../../.local_assets/icon</HeatPadIconFolder>
     <ApplicationIcon>$(HeatPadIcon)</ApplicationIcon>
   </PropertyGroup>
   <Target Name="MakeIcon" BeforeTargets="PrepareForBuild" Inputs="$(MSBuildThisFileDirectory)../../assets/make_icon.py" Outputs="$(HeatPadIcon)">
-    <Exec Command="python3 &quot;$(MSBuildThisFileDirectory)../../assets/make_icon.py&quot; &quot;$(HeatPadIcon)&quot;" />
+    <Exec Command="python3 &quot;$(MSBuildThisFileDirectory)../../assets/make_icon.py&quot; &quot;$(HeatPadIcon)&quot; &quot;$(HeatPadIconFolder)/preview.png&quot; &quot;$(HeatPadIconFolder)/dialog.bmp&quot; &quot;$(HeatPadIconFolder)/banner.bmp&quot;" />
   </Target>
   <ItemGroup>
     <!-- The core sources compile into the exe: the app is one file. -->
@@ -27,5 +28,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(HeatPadIcon)" LogicalName="HeatPad.ico" />
+    <!-- native/HeatPadFv/build.cmd builds this DLL from the installed NVIDIA FrameView SDK. -->
+    <None Include="../../native/prebuilt/HeatPadFv.dll" Link="HeatPadFv.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

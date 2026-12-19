@@ -35,3 +35,16 @@
 - 20261219-16 Opus-5.5 44285491df40 Start the app with On; the app does not keep the On state across restarts
 - 20261219-17 Opus-5.5 4218ad404abf Read the CPU package temperature from the NVIDIA FrameView SDK first, and from the Synapse hardware monitor if FrameView is not available
 - 20261219-18 Nestor 7d28cbab8ecf Make the installer stop when a runtime dependency is missing: .NET Framework 4.8, the Razer Chroma SDK, or both CPU temperature sources
+- 20261219-19 Nestor 90006e02733d Show the checkboxes Start now and Start at logon on the last page of the installer, both on by default
+- 20261219-20 Nestor 90006e02733d Stop the running app, repair, and upgrade within the same version with no question to the user
+- 20261219-21 Opus-5.5 90006e02733d Stop the running app through a named event before the installer changes files, and disable the Restart Manager
+- 20261219-22 Nestor 90006e02733d Do not sign the installer or the program
+- 20261219-23 Nestor 1ad462a8c214 Read FrameView through a native helper DLL that links the official FvSDK_x64.lib; build the DLL locally and commit it
+- 20261219-24 Nestor 0f4095707a0f Show also the GPU temperature: normalize the CPU temperature in 60 to 100 °C and the GPU temperature in 50 to 75 °C, and use the higher value
+- 20261219-25 Opus-5.5 0f4095707a0f Ignore a GPU temperature of 0 °C: FrameView gives it when the GPU is in a power-saving state
+- 20261219-26 Nestor b05c5de4194d Use a GPU temperature of 0 °C like each other value: the higher normalized value of CPU and GPU sets the color
+- 20261219-27 Nestor b05c5de4194d Name the app HeatPad RGB and the repository heatpad_rgb, with no Razer word or "RZ" in the names
+- 20261219-28 Nestor 1598247e52b8 Remove the hardware monitor of Razer Synapse as a temperature source
+- 20261219-29 Nestor 1598247e52b8 Check at install time that the CPU temperature source works; stop the installation with the reason if it does not; switch sources only after a failure at runtime
+- 20261219-30 Nestor 1598247e52b8 Show a green four-armed star as the logo, also in the installer icon and the installer dialogs
+- 20261219-31 Nestor c0d00c54c4b9 Check at install time that the Razer Chroma SDK accepts a connection; run the checks in the helper DLL of the app, not in another binary

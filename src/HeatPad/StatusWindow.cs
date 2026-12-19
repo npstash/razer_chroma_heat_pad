@@ -13,12 +13,12 @@ internal sealed class StatusWindow : Form
         "Shows the CPU temperature on the LED strip of the Razer Laptop Cooling Pad: "
         + "green at 60 °C or less, red at 100 °C or more.\n"
         + "Copyright © 2026 Nestor Pawlowski. Free to use, with no warranty.\n"
-        + "Razer and Razer Chroma are trademarks of Razer Inc. This app is not a Razer product.";
+        + "RAZER is the trademark or registered trademark of Razer Inc. This app is not a Razer product.";
 
     public StatusWindow(IReadOnlyList<StatusLine> lines, Icon appIcon)
     {
         bool allOk = lines.All(line => line.Ok);
-        Text = "Razer Chroma Heat Pad - Status";
+        Text = "HeatPad RGB - Status";
         Icon = appIcon;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -46,7 +46,7 @@ internal sealed class StatusWindow : Form
             layout.SetRowSpan(picture, 6);
         }
 
-        layout.Controls.Add(Label($"Razer Chroma Heat Pad {Version}", bold: true), 1, 0);
+        layout.Controls.Add(Label($"HeatPad RGB {Version}", bold: true), 1, 0);
         layout.Controls.Add(LineTable(lines), 1, 1);
         layout.Controls.Add(Label(allOk ? "The app and all its runtime dependencies work." : "A runtime dependency does not work.", bold: true), 1, 2);
         layout.Controls.Add(Label(AboutText, bold: false), 1, 3);
